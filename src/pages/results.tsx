@@ -24,16 +24,42 @@ function ResultsArticle({
     files.length > 0 &&
     files.length >= job.num_files &&
     files.every((file) => file.status === "Done");
-  const isCompleted = job.status !== "pending" && allFilesDone;
-  const allFilesReady = files.length > 0 && files.length >= job.num_files;
+  const jobPending = job.status === "pending";
+  const jobNotStarted = job.status === "not started";
+  const isPending = jobPending || (jobNotStarted && !allFilesDone);
+  const canDelete = job.status === "completed" || (allFilesDone && !jobPending);
+  const tarEnabled = allFilesDone && !jobPending;
+  const allEnabled = allFilesDone && !jobPending;
+  const doneCount = files.filter((file) => file.status === "Done").length;
+  const hasConversionFailed = files.some(
+    (file) => file.status === "Failed, check logs" || file.status === "File type not supported",
+  );
   const progressMax = Math.max(job.num_files, files.length);
-  const pendingStyle = isCompleted ? "" : "pointer-events: none;";
-  const pendingAttrs: { disabled?: boolean; "aria-busy"?: string } = isCompleted
-    ? {}
-    : { disabled: true, "aria-busy": "true" };
+  const progressValue =
+    job.status === "completed" ? doneCount : allFilesDone && !jobPending ? progressMax : undefined;
+  const pendingStyle = isPending ? "pointer-events: none;" : "";
+  const pendingAttrs: { "aria-busy"?: string } = isPending ? { "aria-busy": "true" } : {};
 
   return (
     <article class="article">
+      {hasConversionFailed && (
+        <div
+          role="alert"
+          class="mb-4 rounded-md border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200"
+        >
+          <p class="font-medium">Some conversions failed.</p>
+          <p class="mt-1">
+            Check the status below. If a file is missing or unsupported, delete this job and upload
+            the file again.
+          </p>
+          <a
+            class="mt-2 inline-block text-red-100 underline hover:text-red-50"
+            href={`${WEBROOT}/convert`}
+          >
+            Try again
+          </a>
+        </div>
+      )}
       <div class="mb-4 flex items-center justify-between">
         <h1 class="text-xl">Results</h1>
         <div class="flex flex-row gap-4">
@@ -41,27 +67,47 @@ function ResultsArticle({
             <button
               type="submit"
               style={pendingStyle}
+              disabled={!canDelete}
               class="flex btn-secondary flex-row gap-2"
               {...pendingAttrs}
             >
               <DeleteIcon /> <p>Delete</p>
             </button>
           </form>
-          <a
-            style={pendingStyle}
-            href={`${WEBROOT}/archive/${job.id}`}
-            download={`converted_files_${job.id}.tar`}
-            class="flex btn-primary flex-row gap-2"
-            {...pendingAttrs}
-          >
-            <DownloadIcon /> <p>Tar</p>
-          </a>
+          {tarEnabled ? (
+            <a
+              style={pendingStyle}
+              href={`${WEBROOT}/archive/${job.id}`}
+              download={`converted_files_${job.id}.tar`}
+              class="flex btn-primary flex-row gap-2"
+              {...pendingAttrs}
+            >
+              <DownloadIcon /> <p>Tar</p>
+            </a>
+          ) : (
+            <span
+              style={pendingStyle}
+              class="flex btn-secondary cursor-not-allowed flex-row gap-2 opacity-50"
+              aria-busy={isPending ? "true" : undefined}
+              title={isPending ? "Conversion in progress" : "All files must complete successfully"}
+            >
+              <DownloadIcon /> <p>Tar</p>
+            </span>
+          )}
           <button
-            class="flex btn-primary flex-row gap-2"
+            class={
+              allEnabled
+                ? "flex btn-primary flex-row gap-2"
+                : "flex btn-primary cursor-not-allowed flex-row gap-2 opacity-40"
+            }
             data-action="download-all"
-            disabled={!allFilesReady}
+            disabled={!allEnabled}
             aria-label="Download all converted files"
-            title="Download all converted files"
+            title={
+              allEnabled
+                ? "Download all converted files"
+                : "Wait for all conversions to finish successfully"
+            }
           >
             <DownloadIcon /> <p>All</p>
           </button>
@@ -69,7 +115,7 @@ function ResultsArticle({
       </div>
       <progress
         max={progressMax}
-        value={isCompleted ? progressMax : undefined}
+        value={progressValue}
         aria-label="Conversion progress"
         class={`
           mb-4 inline-block h-2 w-full appearance-none overflow-hidden rounded-full border-0
