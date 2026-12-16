@@ -24,9 +24,61 @@
 }
 
 @utility btn-primary {
-  @apply bg-accent-500 text-contrast hover:bg-accent-400 cursor-pointer rounded-sm p-2 transition-colors sm:p-4;
+  @apply bg-accent-500 text-neutral-950 hover:bg-accent-400 cursor-pointer rounded-sm p-2 transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:p-4;
 }
 
 @utility btn-secondary {
-  @apply text-contrast cursor-pointer rounded-sm bg-neutral-400 p-2 transition-colors hover:bg-neutral-300 sm:p-4;
+  @apply text-neutral-950 cursor-pointer rounded-sm bg-neutral-400 p-2 transition-colors disabled:cursor-not-allowed disabled:opacity-50 hover:bg-neutral-300 sm:p-4;
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 50;
+  transform: translateY(-150%);
+  border-radius: 0.25rem;
+  background: var(--accent-500);
+  color: var(--neutral-950);
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  transition: transform 120ms ease-in;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-400);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent-500);
+  color: var(--neutral-950);
+}
+
+summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

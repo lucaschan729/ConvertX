@@ -24,6 +24,32 @@ const convertButton = document.querySelector<HTMLInputElement>("input[type='subm
 const selectContainer = document.querySelector<HTMLDivElement>("form .select_container")!;
 const formConvert = document.querySelector<HTMLFormElement>(`form[action='${webroot}/convert']`)!;
 
+const fileStatus = document.querySelector<HTMLParagraphElement>("#file-status");
+const formatHint = document.querySelector<HTMLElement>("#format-hint");
+const formMessage = document.querySelector<HTMLParagraphElement>("#form-message");
+
+function setMessage(message: string, type: "info" | "error" = "info"): void {
+  if (!formMessage) return;
+  formMessage.textContent = message;
+  formMessage.classList.toggle("text-neutral-400", type === "info");
+  formMessage.classList.toggle("text-red-400", type === "error");
+  formMessage.hidden = message.length === 0;
+}
+
+function updateFileStatus(): void {
+  if (!fileStatus) return;
+  fileStatus.textContent =
+    fileNames.length === 0
+      ? "No files selected."
+      : `${fileNames.length} file${fileNames.length === 1 ? "" : "s"} selected.`;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} kB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 // ── Typed Eden client ──────────────────────────────────────────────────────────
 // Created from the app type, not at runtime — elysia is stripped by `bun build -e elysia`.
 const api = edenFetch<App>(webroot);
@@ -84,6 +110,7 @@ function createFileRow(file: File): HTMLTableRowElement {
   const progressCell = document.createElement("td");
   const progress = document.createElement("progress");
   progress.setAttribute("max", "100");
+  progress.setAttribute("aria-label", `Upload progress for ${file.name}`);
   progress.className =
     "inline-block h-2 appearance-none overflow-hidden rounded-full border-0 " +
     "bg-neutral-700 bg-none text-accent-500 accent-accent-500";
@@ -91,7 +118,7 @@ function createFileRow(file: File): HTMLTableRowElement {
 
   // Size cell
   const sizeCell = document.createElement("td");
-  sizeCell.textContent = `${(file.size / 1024).toFixed(2)} kB`;
+  sizeCell.textContent = formatBytes(file.size);
 
   // Remove button cell
   const removeCell = document.createElement("td");
@@ -99,6 +126,8 @@ function createFileRow(file: File): HTMLTableRowElement {
   removeBtn.type = "button";
   removeBtn.className = "text-accent-500 hover:underline";
   removeBtn.textContent = "Remove";
+  removeBtn.title = `Remove ${file.name}`;
+  removeBtn.setAttribute("aria-label", `Remove ${file.name}`);
   removeBtn.addEventListener("click", () => deleteRow(removeBtn));
   removeCell.appendChild(removeBtn);
 
@@ -111,14 +140,28 @@ function createFileRow(file: File): HTMLTableRowElement {
 }
 
 function handleFile(file: File): void {
+  if (fileNames.some((name) => name === file.name)) {
+    setMessage(`"${file.name}" is already in the list.`, "error");
+    return;
+  }
+
+  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  if (fileType && extension !== fileType) {
+    setMessage(
+      `All files must have the same extension. Remove "${file.name}" or add only .${fileType} files.`,
+      "error",
+    );
+    return;
+  }
+
   const fileList = document.querySelector<HTMLTableElement>("#file-list")!;
 
   const row = createFileRow(file);
 
   if (!fileType) {
-    const extension = file.name.split(".").pop() ?? "";
     fileType = extension;
-    fileInput.setAttribute("accept", `.${fileType}`);
+    if (fileType) fileInput.setAttribute("accept", `.${fileType}`);
+    else fileInput.removeAttribute("accept");
     setTitle();
 
     postConversions({ fileType: extension, fileName: file.name })
@@ -128,12 +171,19 @@ function handleFile(file: File): void {
         updateSearchBar();
         applyPresetTarget();
       })
-      .catch(console.error);
+      .catch((error) => {
+        console.error(error);
+        setMessage(
+          "Could not load target formats for this file type. Try another file or refresh the page.",
+          "error",
+        );
+      });
   }
 
   fileList.appendChild(row);
   (file as ExtendedFile).htmlRow = row;
   fileNames.push(file.name);
+  updateFileStatus();
   uploadFile(file);
 }
 
@@ -148,10 +198,11 @@ const updateSearchBar = (): void => {
   const convertToElement = document.querySelector<HTMLSelectElement>("select[name='convert_to']")!;
 
   const showMatching = (search: string): void => {
+    const query = search.toLowerCase();
     for (const [, groupElement] of Object.values(convertToGroups)) {
       let matchingTargetsFound = 0;
       for (const target of convertToGroups[groupElement.dataset.converter ?? ""]?.[0] ?? []) {
-        if (target.dataset.target?.includes(search)) {
+        if (target.dataset.target?.toLowerCase().includes(query)) {
           matchingTargetsFound++;
           target.classList.remove("hidden");
           target.classList.add("flex");
@@ -191,6 +242,7 @@ const updateSearchBar = (): void => {
           convertButton.disabled = false;
         }
         showMatching("");
+        setTitle();
       });
     }
 
@@ -205,6 +257,7 @@ const updateSearchBar = (): void => {
     // when the user clears the search bar using the 'x' button
     convertButton.disabled = true;
     formatSelected = false;
+    setTitle();
   });
 
   convertToInput.addEventListener("blur", (e: FocusEvent) => {
@@ -216,11 +269,13 @@ const updateSearchBar = (): void => {
 
     convertToPopup.classList.add("hidden");
     convertToPopup.classList.remove("flex");
+    convertToInput.setAttribute("aria-expanded", "false");
   });
 
   convertToInput.addEventListener("focus", () => {
     convertToPopup.classList.remove("hidden");
     convertToPopup.classList.add("flex");
+    convertToInput.setAttribute("aria-expanded", "true");
   });
 };
 
@@ -246,6 +301,7 @@ const applyPresetTarget = (): void => {
   if (pendingFiles === 0 && fileNames.length > 0) {
     convertButton.disabled = false;
   }
+  setTitle();
 };
 
 // ── File input change ──────────────────────────────────────────────────────────
@@ -260,8 +316,19 @@ fileInput.addEventListener("change", (e: Event) => {
 // ── Page title ─────────────────────────────────────────────────────────────────
 const setTitle = (): void => {
   const title = document.querySelector("h1");
-  if (!title) return;
-  title.textContent = `Convert ${fileType ? `.${fileType}` : ""}`;
+  if (title) {
+    title.textContent = `Convert ${fileType ? `.${fileType}` : ""}`;
+  }
+
+  if (formatHint) {
+    if (!fileType) {
+      formatHint.textContent = "Choose a file, then select a target format.";
+    } else if (formatSelected) {
+      formatHint.textContent = `Convert .${fileType} to the selected format.`;
+    } else {
+      formatHint.textContent = "Select a target format to enable Convert.";
+    }
+  }
 };
 
 // ── Row deletion ───────────────────────────────────────────────────────────────
@@ -272,6 +339,8 @@ const resetIfNoFiles = (): void => {
   fileInput.removeAttribute("accept");
   convertButton.disabled = true;
   setTitle();
+  updateFileStatus();
+  setMessage("", "info");
 };
 
 const deleteRow = (target: HTMLElement): void => {
@@ -289,8 +358,12 @@ const deleteRow = (target: HTMLElement): void => {
   fileInput.value = "";
 
   resetIfNoFiles();
+  updateFileStatus();
 
-  postDelete({ filename }).catch(console.log);
+  postDelete({ filename }).catch((error) => {
+    console.error(error);
+    setMessage(`Could not remove "${filename}" from the server.`, "error");
+  });
 };
 
 // ── File upload via XHR ───────────────────────────────────────────────────────
@@ -314,6 +387,7 @@ const failUpload = (file: File): void => {
   fileInput.value = "";
   finishUpload();
   resetIfNoFiles();
+  setMessage(`"${file.name}" could not be uploaded.`, "error");
 };
 
 const uploadFile = (file: File): void => {

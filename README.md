@@ -16,6 +16,8 @@
 
 A self-hosted online file converter. Supports over a thousand different formats. Written with TypeScript, Bun and Elysia.
 
+> **Fork:** This repository is a fork of [C4illin/ConvertX](https://github.com/C4illin/ConvertX). It remains licensed under the AGPL-3.0; see [FORK.md](FORK.md) for attribution and local changes.
+
 ## Features
 
 - Convert files to different formats

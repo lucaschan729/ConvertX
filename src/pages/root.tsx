@@ -143,13 +143,25 @@ export const root = new Elysia().use(userService).get(
             loggedIn
           />
           <main
+            id="main"
             class={`
-              w-full flex-1 px-2
-              sm:px-4
-            `}
+                          w-full flex-1 px-2
+                          sm:px-4
+                        `}
           >
             <article class="article">
-              <h1 class="mb-4 text-xl">Convert</h1>
+              <h1 class="mb-1 text-xl">Convert</h1>
+              <p
+                id="file-status"
+                class="mb-1 text-sm text-neutral-400"
+                role="status"
+                aria-live="polite"
+              >
+                No files selected.
+              </p>
+              <p id="format-hint" class="mb-4 text-sm text-neutral-400">
+                Choose a file, then select a target format.
+              </p>
               <div class="mb-4 scrollbar-thin max-h-[50vh] overflow-y-auto">
                 <table
                   id="file-list"
@@ -193,15 +205,19 @@ export const root = new Elysia().use(userService).get(
                   name="convert_to_search"
                   placeholder="Search for conversions"
                   autocomplete="off"
+                  aria-controls="convert_to_popup"
+                  aria-expanded="false"
+                  aria-haspopup="listbox"
                   class="w-full rounded-sm bg-neutral-800 p-4"
                 />
                 <div class="select_container relative">
                   <article
+                    id="convert_to_popup"
                     class={`
-                      convert_to_popup absolute z-2 m-0 hidden h-[30vh] max-h-[50vh] w-full flex-col
-                      overflow-x-hidden overflow-y-auto rounded-sm bg-neutral-800
-                      sm:h-[30vh]
-                    `}
+                                      convert_to_popup absolute z-2 m-0 hidden h-[30vh] max-h-[50vh] w-full flex-col
+                                      overflow-x-hidden overflow-y-auto rounded-sm bg-neutral-800
+                                      sm:h-[30vh]
+                                    `}
                   >
                     {Object.entries(getAllTargets()).map(([converter, targets]) => (
                       <article
@@ -253,11 +269,23 @@ export const root = new Elysia().use(userService).get(
                   </select>
                 </div>
               </article>
+              <p
+                id="form-message"
+                class="mb-2 text-sm text-neutral-400"
+                role="status"
+                aria-live="polite"
+                hidden
+              ></p>
+              <noscript>
+                <p class="mb-2 text-sm text-red-400">
+                  JavaScript is required to upload and convert files.
+                </p>
+              </noscript>
               <input
                 class={`
-                  w-full btn-primary opacity-100
-                  disabled:cursor-not-allowed disabled:opacity-50
-                `}
+                                w-full btn-primary opacity-100
+                                disabled:cursor-not-allowed disabled:opacity-50
+                              `}
                 type="submit"
                 value="Convert"
                 disabled

@@ -20,11 +20,17 @@ function ResultsArticle({
   files: Filename[];
   outputPath: string;
 }) {
-  const isCompleted =
-    job.status === "completed" || (job.status !== "pending" && files.length >= job.num_files);
+  const allFilesDone =
+    files.length > 0 &&
+    files.length >= job.num_files &&
+    files.every((file) => file.status === "Done");
+  const isCompleted = job.status !== "pending" && allFilesDone;
+  const allFilesReady = files.length > 0 && files.length >= job.num_files;
   const progressMax = Math.max(job.num_files, files.length);
   const pendingStyle = isCompleted ? "" : "pointer-events: none;";
-  const pendingAttrs = isCompleted ? "" : { disabled: true, "aria-busy": "true" };
+  const pendingAttrs: { disabled?: boolean; "aria-busy"?: string } = isCompleted
+    ? {}
+    : { disabled: true, "aria-busy": "true" };
 
   return (
     <article class="article">
@@ -35,7 +41,7 @@ function ResultsArticle({
             <button
               type="submit"
               style={pendingStyle}
-              class="flex btn-secondary flex-row gap-2 text-contrast"
+              class="flex btn-secondary flex-row gap-2"
               {...pendingAttrs}
             >
               <DeleteIcon /> <p>Delete</p>
@@ -45,19 +51,26 @@ function ResultsArticle({
             style={pendingStyle}
             href={`${WEBROOT}/archive/${job.id}`}
             download={`converted_files_${job.id}.tar`}
-            class="flex btn-primary flex-row gap-2 text-contrast"
+            class="flex btn-primary flex-row gap-2"
             {...pendingAttrs}
           >
             <DownloadIcon /> <p>Tar</p>
           </a>
-          <button class="flex btn-primary flex-row gap-2 text-contrast" data-action="download-all">
+          <button
+            class="flex btn-primary flex-row gap-2"
+            data-action="download-all"
+            disabled={!allFilesReady}
+            aria-label="Download all converted files"
+            title="Download all converted files"
+          >
             <DownloadIcon /> <p>All</p>
           </button>
         </div>
       </div>
       <progress
         max={progressMax}
-        {...(isCompleted ? { value: progressMax } : "")}
+        value={isCompleted ? progressMax : undefined}
+        aria-label="Conversion progress"
         class={`
           mb-4 inline-block h-2 w-full appearance-none overflow-hidden rounded-full border-0
           bg-neutral-700 bg-none text-accent-500 accent-accent-500
@@ -67,85 +80,89 @@ function ResultsArticle({
           [&[value]::-webkit-progress-value]:transition-[inline-size]
         `}
       />
-      <table
-        class={`
-          w-full table-auto rounded-sm bg-neutral-900 text-left
-          [&_td]:p-4
-          [&_tr]:rounded-sm [&_tr]:border-b [&_tr]:border-neutral-800
-        `}
-      >
-        <thead>
-          <tr>
-            <th
-              class={`
+      {files.length === 0 ? (
+        <p class="p-4 text-neutral-400">No files are available for this job yet.</p>
+      ) : (
+        <table
+          class={`
+                w-full table-auto rounded-sm bg-neutral-900 text-left
+                [&_td]:p-4
+                [&_tr]:rounded-sm [&_tr]:border-b [&_tr]:border-neutral-800
+              `}
+        >
+          <thead>
+            <tr>
+              <th
+                class={`
                 p-2
                 sm:px-4
               `}
-            >
-              Converted File Name
-            </th>
-            <th
-              class={`
+              >
+                Converted File Name
+              </th>
+              <th
+                class={`
                 p-2
                 sm:px-4
               `}
-            >
-              Status
-            </th>
-            <th
-              class={`
+              >
+                Status
+              </th>
+              <th
+                class={`
                 p-2
                 sm:px-4
               `}
-            >
-              Actions
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {files.map((file) => {
-            const conversionFailed = ["Failed, check logs", "File type not supported"].includes(
-              file.status,
-            );
+              >
+                Actions
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {files.map((file) => {
+              const conversionFailed = ["Failed, check logs", "File type not supported"].includes(
+                file.status,
+              );
 
-            return (
-              <tr>
-                <td safe class="max-w-[20vw] truncate">
-                  {file.output_file_name}
-                </td>
-                <td safe>{file.status}</td>
-                <td class="flex flex-row gap-4">
-                  {conversionFailed ? (
-                    <span class="text-neutral-500">Unavailable</span>
-                  ) : (
-                    <>
-                      <a
-                        class={`
+              return (
+                <tr>
+                  <td safe class="max-w-[20vw] truncate">
+                    {file.output_file_name}
+                  </td>
+                  <td safe>{file.status}</td>
+                  <td class="flex flex-row gap-4">
+                    {conversionFailed ? (
+                      <span class="text-neutral-500">Unavailable</span>
+                    ) : (
+                      <>
+                        <a
+                          class={`
                           text-accent-500 underline
                           hover:text-accent-400
                         `}
-                        href={buildDownloadUrl(WEBROOT, outputPath, file.output_file_name)}
-                      >
-                        <EyeIcon />
-                      </a>
-                      <a
-                        class={`
+                          href={buildDownloadUrl(WEBROOT, outputPath, file.output_file_name)}
+                        >
+                          <EyeIcon />
+                        </a>
+                        <a
+                          class={`
                           text-accent-500 underline
                           hover:text-accent-400
                         `}
-                        href={buildDownloadUrl(WEBROOT, outputPath, file.output_file_name)}
-                        download={file.output_file_name}
-                      >
-                        <DownloadIcon />
-                      </a>
-                    </>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                          href={buildDownloadUrl(WEBROOT, outputPath, file.output_file_name)}
+                          download={file.output_file_name}
+                        >
+                          <DownloadIcon />
+                        </a>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
     </article>
   );
 }
@@ -189,10 +206,11 @@ export const results = new Elysia()
               branding={BRANDING}
             />
             <main
+              id="main"
               class={`
-                w-full flex-1 px-2
-                sm:px-4
-              `}
+                            w-full flex-1 px-2
+                            sm:px-4
+                          `}
             >
               <ResultsArticle job={job} files={files} outputPath={outputPath} />
             </main>
