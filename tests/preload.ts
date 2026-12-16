@@ -7,7 +7,9 @@ import { join } from "node:path";
 const testRoot = mkdtempSync(join(tmpdir(), "convertx-tests-"));
 
 // Tests must never touch ./data/mydb.sqlite or a DB_PATH from the developer's shell.
-process.env.DB_PATH = join(testRoot, "test.sqlite");
+// Keep the default database outside the temp root: on Windows a still-open SQLite
+// handle makes rmSync(testRoot) fail with EBUSY after the suite finishes.
+process.env.DB_PATH = join(tmpdir(), `convertx-tests-default-${process.pid}.sqlite`);
 process.env.CONVERTX_TEST_ROOT = testRoot;
 
 // Settings from the developer's shell or a .env file (which Bun loads automatically) must

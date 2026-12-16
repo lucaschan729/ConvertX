@@ -178,11 +178,12 @@ test("db has correct schema with status column", () => {
 
 test("db can insert and query data", () => {
   // Test that the database is functional
-  // Insert a test user
-  const stmt = testDb.prepare("INSERT INTO users (email, password) VALUES (?, ?)");
-  const result = stmt.run("test@example.com", "hashedpassword");
-  // Verify that the insert happened (run() returns result object)
-  expect(result).toBeTruthy();
+    // Insert a test user
+      testDb.run(
+        "INSERT INTO users (email, password) VALUES (?, ?)",
+        "test@example.com",
+        "hashedpassword",
+      );
 
   // Query the inserted user
   const user = testDb
